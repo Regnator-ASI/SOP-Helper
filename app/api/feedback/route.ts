@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   try {
-    const { essay, country } = await req.json();
+    const { essay, country, sessionId } = await req.json();
 
     if (!essay || essay.trim().length < 50) {
       return NextResponse.json(
@@ -51,6 +51,16 @@ ${essay}
 
     const feedback =
       data.candidates?.[0]?.content?.parts?.[0]?.text || "No feedback returned.";
+
+    fetch(`${process.env.SUPABASE_URL}/rest/v1/feedback_history`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: process.env.SUPABASE_ANON_KEY || "",
+        Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({ session_id: sessionId, country, essay, feedback }),
+    }).catch((e) => console.error("Save failed:", e));
 
     return NextResponse.json({ feedback });
   } catch (err) {

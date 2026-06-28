@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const COUNTRIES = ["United States", "Singapore", "United Kingdom", "Canada", "Australia"];
 
@@ -10,6 +10,20 @@ export default function Home() {
   const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<any[]>([]);
+  const [sessionId, setSessionId] = useState("");
+
+  useEffect(() => {
+    let id = localStorage.getItem("sop_session_id");
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem("sop_session_id", id);
+    }
+    setSessionId(id);
+    fetch(`/api/history?session_id=${id}`)
+      .then((r) => r.json())
+      .then((d) => setHistory(d.history || []));
+  }, []);
 
   async function handleSubmit() {
     setLoading(true);
@@ -19,11 +33,14 @@ export default function Home() {
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ essay, country }),
+        body: JSON.stringify({ essay, country, sessionId }),
       });
       const data = await res.json();
-      if (!res.ok) setError(data.error || "Something went wrong.");
-      else setFeedback(data.feedback);
+      if (!res.ok) {
+        setError(data.error || "Something went wrong.");
+      } else {
+        setFeedback(data.feedback);
+      }
     } catch {
       setError("Could not reach the server. Check your internet connection.");
     } finally {
@@ -72,6 +89,18 @@ export default function Home() {
         {feedback && (
           <div className="mt-8 bg-white border border-slate-200 rounded-md p-6 whitespace-pre-wrap">
             {feedback}
+          </div>
+        )}
+
+        {history.length > 0 && (
+          <div className="mt-12">
+            <h2 className="text-xl font-semibold text-slate-700 mb-3">Your past feedback</h2>
+            {history.map((h) => (
+              <div key={h.id} className="bg-white border border-slate-200 rounded-md p-4 mb-3 text-sm text-slate-700">
+                <p className="font-medium text-slate-500 mb-1">{h.country} — {new Date(h.created_at).toLocaleString()}</p>
+                <p className="whitespace-pre-wrap">{h.feedback}</p>
+              </div>
+            ))}
           </div>
         )}
       </div>
